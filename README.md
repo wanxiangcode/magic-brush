@@ -11,6 +11,10 @@ python -m http.server 5178
 
 打开 http://localhost:5178（模型要通过 http 加载，不能双击打开）。
 
+## 部署
+
+Cloudflare Pages 连 GitHub 仓库自动部署：无构建命令，输出目录为根目录 `/`。`_headers` 给模型和运行库加了一周缓存（Pages 自动 gzip/brotli，wasm 实际传输约 3MB）。
+
 ## 识别
 
 - 模型：`Xenova/quickdraw-mobilevit-small`（Google QuickDraw 345 类），**fp16 版本，已放在 `models/`**（10.7MB）。int8 量化版实测准确率很差，别用；fp32 和 fp16 一样准。`?model=fp32` / `?model=quantized` 可切换对比（这两个走在线）。

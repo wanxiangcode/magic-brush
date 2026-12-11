@@ -1,0 +1,6 @@
+/models/*
+  Cache-Control: public, max-age=604800
+/vendor/*
+  Cache-Control: public, max-age=604800
+/*.wasm
+  Content-Type: application/wasm
