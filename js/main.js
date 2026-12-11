@@ -1,7 +1,7 @@
 // 神笔马良：随手画 → AI 认出是什么（取第一名）→ 变成彩色的东西掉下来 → 按自己的方式动起来，并且加入合奏。
 import * as AU from './audio.js';
 import { CRAFT, strokeSprite, shape, mix, INK, CANDY, PCOL } from './sprites.js';
-import { ZH, kindOf, craftOf } from './labels.js';
+import { ZH, kindOf, craftOf, colorOf } from './labels.js';
 import { PROTO_SKETCHES } from './prototypes.js';
 import { loadModel, classify, ready, VIEWS, probs, addPrototype } from './recognizer.js';
 
@@ -127,7 +127,7 @@ function spawn(label, strokes) {
   if (o.x < W / 3) o.dir = 1; else if (o.x > W * 2 / 3) o.dir = -1;
   o.face = o.dir;
   if (kind === 'swim') { o.boat = BOAT.test(label); o.pond = pondFor(o); }
-  if (!craft) { o.sp = strokeSprite(strokes, s, kind === 'walk' || kind === 'idle', DPR); o.hgt = o.sp.h - o.sp.pad * 1.6; o.w = o.sp.w * .75; }
+  if (!craft) { o.sp = strokeSprite(strokes, s, kind === 'walk' || kind === 'idle', DPR, colorOf(label)); o.hgt = o.sp.h - o.sp.pad * 1.6; o.w = o.sp.w * .75; }
   else { o.hgt = s * .8; o.w = s * .85; }
   if (objs.length >= MAXOBJ) removeObj(objs[0]);
   objs.push(o);

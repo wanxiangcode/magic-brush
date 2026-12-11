@@ -36,5 +36,30 @@ const CRAFT = {
   house: 'house', barn: 'house',
   circle: 'ball', basketball: 'ball', 'soccer ball': 'ball', baseball: 'ball',
   cat: 'cat',
+  banana: 'banana', apple: 'apple', pear: 'apple', strawberry: 'strawberry', watermelon: 'watermelon', donut: 'donut',
+  'ice cream': 'icecream', 'birthday cake': 'cake', mushroom: 'mushroom', cactus: 'cactus',
+  rainbow: 'rainbow', snowman: 'snowman', umbrella: 'umbrella', dog: 'dog', rabbit: 'rabbit',
+  butterfly: 'butterfly', airplane: 'airplane', sailboat: 'sailboat', canoe: 'sailboat', 'hot air balloon': 'balloon', frog: 'frog', lollipop: 'lollipop',
 };
 export const craftOf = label => CRAFT[label] || null;
+
+// 没有专门造型的东西，彩色线条按它本来的颜色画：[主色, 点缀色(可选, 用在短的小笔画上，如叶子、把手)]
+const COLOR_GROUPS = {
+  '#ff4b4b|#45c46a': 'cherry|tomato|strawberry|apple|radish',
+  '#ff4b4b': 'fire hydrant|stop sign|lipstick|lobster|crab|mailbox|fire truck|hot dog|chili|ladybug|bandage|wine glass',
+  '#ffd23a|#45c46a': 'pineapple|corn|lemon|pear',
+  '#ffd23a': 'banana|lightning|light bulb|school bus|bee|duck|giraffe|trumpet|saxophone|key|crown|flashlight|cheese|sun|star|pencil|lion|snail|bulldozer|taxi|french fries|chicken',
+  '#ff9a3c|#45c46a': 'carrot|pumpkin|orange',
+  '#ff9a3c': 'basketball|tiger|goldfish|fox|pizza|campfire|hamburger|sandwich|traffic cone|cookie|bread|candle|teapot|octopus|squirrel|kangaroo|camel',
+  '#45c46a': 'frog|cactus|broccoli|leaf|grass|bush|snake|crocodile|sea turtle|peas|asparagus|string bean|house plant|dragon|palm tree|tree|garden|mermaid|backpack|tractor|calculator',
+  '#9b6bff|#45c46a': 'grapes|blackberry|blueberry|eggplant',
+  '#9b6bff': 'hurricane|tornado|onion|beard|mosquito|purse',
+  '#4a8bff': 'whale|ocean|river|pond|pool|rain|police car|bathtub|dolphin|swimming pool|t-shirt|jacket|pants|shorts|sock|sweater|underwear|bus|submarine|speedboat|cruise ship|aircraft carrier|sailboat|canoe|bottlecap|mug|cup|bucket|bowtie|hat|helmet',
+  '#7fd4ff': 'snowflake|cloud|ice cream|diamond|wine bottle|toothbrush|toothpaste|hourglass|lighthouse|windmill|airplane|helicopter|parachute|kite|flying saucer|hot air balloon|ambulance|van',
+  '#ff7fb0': 'pig|flamingo|birthday cake|donut|lollipop|flower|bracelet|necklace|ear|nose|mouth|foot|hand|finger|toe|knee|leg|arm|face|smiley face|angel|yoga|bed|pillow|couch|teddy-bear|butterfly|bird|parrot',
+  '#c98a4a': 'bear|monkey|horse|cow|owl|hedgehog|raccoon|potato|peanut|mushroom|guitar|violin|cello|harp|table|chair|bench|fence|door|axe|baseball bat|basket|coffee cup|steak|drums|piano|barn|tent|canoe|bridge|ladder|suitcase|shoe|belt|book|dog|cat|rabbit|mouse|bat|spider|ant|scorpion|rhinoceros|boomerang|broom|rake|shovel|paintbrush|rollerskates|skateboard|bicycle|motorbike|train|truck',
+  '#8f9bb0': 'elephant|shark|hammer|saw|scissors|knife|fork|spoon|sword|wrench|anvil|rifle|cannon|computer|laptop|cell phone|keyboard|camera|skyscraper|The Eiffel Tower|The Great Wall of China|castle|church|hospital|jail|car|pickup truck|stove|oven|microwave|toaster|washing machine|dishwasher|television|radio|stereo|headphones|microphone|telephone|clock|alarm clock|watch|stitches|paper clip|nail|screwdriver|syringe|binoculars|eyeglasses|sink|toilet|frying pan|zigzag|square|triangle|hexagon|octagon|line|squiggle|circle|mountain|camouflage|panda|penguin|zebra|skull|sheep|moon|wheel|vase|lantern|bowl|flip flops|envelope|map|postcard|calendar|matches|marker|crayon|eraser|wristwatch|power outlet|light switch|ceiling fan|floor lamp|streetlight|traffic light|fireplace|animal migration|feather|snorkel|tooth|eye|brain',
+};
+const COL = {};
+for (const [c, s] of Object.entries(COLOR_GROUPS)) for (const n of s.split('|')) if (!COL[n]) COL[n] = c.split('|');
+export const colorOf = label => COL[label] || null;
