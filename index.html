@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="神笔马良">
+<meta name="theme-color" content="#fffcf6">
+<title>神笔马良</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" media="print" onload="this.media='all'">
+<style>
+/* VOICE  给小孩和大人一起玩的魔法画板，开心但干净
+   IDEA   马良的神笔：随手画，AI 认出来，画就活了
+   COLOUR 和《涂鸦乐队》一致：奶白纸、深紫墨、糖果色；天空随太阳东升西落变成夜晚 */
+:root{--bg:#fffcf6;--ink:#2a2531;--soft:#857c8f;--panel:#ffffff;--edge:#ebe3d6;--pink:#ff4f8b;
+  --font:"DoodleKL","ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+.top{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;align-items:center;gap:8px;pointer-events:none}
+.top>*{pointer-events:auto}
+.brand{height:44px;border-radius:22px;border:1.5px solid var(--edge);background:var(--panel);display:flex;align-items:center;gap:8px;padding:0 16px 0 6px;box-shadow:0 3px 0 var(--edge);font-size:20px}
+.brand i{width:32px;height:32px;border-radius:50%;background:var(--pink);display:grid;place-items:center}
+.brand svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sp{flex:1}
+.ib{height:44px;min-width:44px;border-radius:14px;border:1.5px solid var(--edge);background:var(--panel);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;cursor:pointer;box-shadow:0 3px 0 var(--edge);font:400 16px/1 var(--font)}
+.ib:active{transform:translateY(2px);box-shadow:0 1px 0 var(--edge)}
+.ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib .off{display:none}.ib[aria-pressed=true] .on{display:none}.ib[aria-pressed=true] .off{display:block}
+button:focus-visible{outline:3px solid #4a8bff;outline-offset:2px}
+#hint{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;transition:opacity .5s,transform .5s}
+#hint.off{opacity:0;transform:translate(-50%,-60%)}
+#hint h1{font-weight:400;font-size:clamp(30px,6vw,52px);letter-spacing:2px;color:var(--ink);text-shadow:0 3px 0 #fff}
+#hint p{margin-top:6px;font-size:clamp(16px,2.6vw,21px);color:var(--soft)}
+#hint .eg{margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#hint .eg span{padding:6px 12px;border-radius:14px;background:var(--panel);border:1.5px solid var(--edge);box-shadow:0 3px 0 var(--edge);font-size:16px}
+#bubble{position:fixed;left:50%;top:max(70px,calc(env(safe-area-inset-top) + 64px));transform:translateX(-50%) scale(.6);opacity:0;pointer-events:none;
+  background:var(--panel);border:1.5px solid var(--edge);border-radius:24px;padding:10px 22px 12px;box-shadow:0 5px 0 var(--edge);font-size:clamp(26px,5vw,40px);color:var(--pink);white-space:nowrap}
+#bubble small{font-size:.5em;color:var(--ink);margin:0 4px}
+#bubble.show{animation:bub 2.4s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes bub{0%{opacity:0;transform:translateX(-50%) scale(.5)}12%{opacity:1;transform:translateX(-50%) scale(1)}80%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0;transform:translateX(-50%) translateY(-14px) scale(.95)}}
+#loader{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 16px;border-radius:16px;background:var(--panel);border:1.5px solid var(--edge);box-shadow:0 3px 0 var(--edge);font-size:15px;color:var(--soft);opacity:0;transition:opacity .3s;pointer-events:none}
+#loader.on{opacity:1}
+body[data-tool=eraser] #c{cursor:none}
+.tools{display:flex;gap:4px;padding:3px;border-radius:17px;border:1.5px solid var(--edge);background:var(--panel);box-shadow:0 3px 0 var(--edge)}
+.tool{height:38px;border-radius:13px;border:0;background:none;color:var(--ink);display:flex;align-items:center;gap:6px;padding:0 12px 0 5px;cursor:pointer;font:400 16px/1 var(--font)}
+.tool i{width:30px;height:30px;border-radius:50%;background:var(--c);display:grid;place-items:center;color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.tool[aria-pressed=true]{background:color-mix(in srgb,var(--c) 16%,var(--panel));box-shadow:0 0 0 2px var(--c)}
+.tool[aria-pressed=false] i{opacity:.55}
+@media (max-width:520px){.tool b,.ib .lbl{display:none}.tool{padding:0 5px}.brand{font-size:0;padding:0 6px}}
+@media (prefers-reduced-motion:reduce){#bubble.show{animation-duration:2.4s;animation-timing-function:linear}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="画布：随手画一个东西，它会活过来"></canvas>
+<div class="top">
+  <div class="brand"><i><svg viewBox="0 0 24 24"><path d="M4 20l3-1 11-11-2-2L5 17z"/><path d="M14 6l2-2 4 4-2 2"/></svg></i>神笔马良</div>
+  <div class="sp"></div>
+  <div class="tools" role="toolbar" aria-label="工具">
+    <button class="tool" data-tool="pen" style="--c:#ff4f8b" aria-pressed="true" title="神笔 (B)"><i><svg viewBox="0 0 24 24"><path d="M4 20l3-1 11-11-2-2L5 17z"/><path d="M14 6l2-2 4 4-2 2"/></svg></i><b>神笔</b></button>
+    <button class="tool" data-tool="eraser" style="--c:#a79f95" aria-pressed="false" title="橡皮 (E)"><i><svg viewBox="0 0 24 24"><path d="M4 15l9-9 6 6-7 7H8z"/><path d="M9 10l6 6M8 20h12"/></svg></i><b>橡皮</b></button>
+  </div>
+  <button class="ib" id="mute" aria-pressed="false" title="声音"><svg class="on" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg></button>
+  <button class="ib" id="clear" title="全部清空"><svg viewBox="0 0 24 24"><path d="M14 4l6 6M10 8l6 6-5 6H6l-2-4z"/><path d="M8 20h12"/></svg><span class="lbl">清空</span></button>
+</div>
+<div id="hint">
+  <h1>随手画点什么</h1>
+  <p>神笔会认出来，让它活过来 · 可以拖着扔、点一下互动</p>
+  <div class="eg"><span>🚗 小汽车</span><span>☀️ 太阳</span><span>🐟 小鱼</span><span>🌸 小花</span><span>🏠 房子</span><span>🐱 小猫</span></div>
+</div>
+<div id="bubble"></div>
+<div id="loader"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
