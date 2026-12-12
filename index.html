@@ -52,6 +52,25 @@ body[data-tool=eraser] #c{cursor:none}
 .tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
 .tool[aria-pressed=true]{background:color-mix(in srgb,var(--c) 16%,var(--panel));box-shadow:0 0 0 2px var(--c)}
 .tool[aria-pressed=false] i{opacity:.55}
+/* 圣诞礼物包：左上角按钮 + 物品面板 */
+#xmasBtn{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 54px);left:max(12px,env(safe-area-inset-left));height:44px;border-radius:22px;border:1.5px solid var(--edge);background:var(--panel);color:var(--ink);display:flex;align-items:center;gap:8px;padding:0 16px 0 5px;box-shadow:0 3px 0 var(--edge);font:400 17px/1 var(--font);cursor:pointer}
+#xmasBtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--edge)}
+#xmasBtn i{width:34px;height:34px;border-radius:50%;background:#e8323f;display:grid;place-items:center;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+#xmasBtn svg{width:26px;height:26px;animation:wig 3.2s ease-in-out infinite;transform-origin:50% 90%}
+#xmasBtn[aria-expanded=true]{box-shadow:0 0 0 2px #e8323f,0 3px 0 var(--edge)}
+#xmasBtn[aria-expanded=true] svg{animation:none}
+@keyframes wig{0%,80%,100%{transform:rotate(0)}84%{transform:rotate(-12deg)}88%{transform:rotate(10deg)}92%{transform:rotate(-6deg)}96%{transform:rotate(3deg)}}
+#xmas{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 108px);left:max(12px,env(safe-area-inset-left));width:min(372px,calc(100vw - 24px));max-height:calc(100vh - 140px);overflow:auto;padding:14px 14px 16px;border-radius:24px;border:1.5px solid var(--edge);background:var(--panel);box-shadow:0 5px 0 var(--edge),0 18px 40px rgba(42,37,49,.12);
+  transform-origin:24px 0;transition:opacity .18s,transform .22s cubic-bezier(.2,1.4,.4,1);background-image:radial-gradient(circle at 12% 0,#ffe9ec 0,transparent 42%),radial-gradient(circle at 100% 100%,#e6f6ec 0,transparent 45%)}
+#xmas[hidden]{display:block;opacity:0;transform:scale(.85) translateY(-8px);pointer-events:none;visibility:hidden}
+#xmas h2{font-weight:400;font-size:21px;display:flex;align-items:center;gap:6px}
+#xmas h2 small{font-size:14px;color:var(--soft);margin-left:auto}
+#xmas .grid{margin-top:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#xmas button{border:1.5px solid var(--edge);border-radius:16px;background:#fffdf9;box-shadow:0 3px 0 var(--edge);padding:4px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font:400 14px/1.1 var(--font);color:var(--ink)}
+#xmas button:hover{background:#fff4f5;border-color:#ffc9cf}
+#xmas button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--edge)}
+#xmas canvas{width:62px;height:62px;display:block}
+@media (max-width:520px){#xmasBtn b{display:none}#xmasBtn{padding:0 5px}#xmas .grid{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:520px){.tool b,.ib .lbl{display:none}.tool{padding:0 5px}.brand{font-size:0;padding:0 6px}}
 @media (prefers-reduced-motion:reduce){#bubble.show{animation-duration:2.4s;animation-timing-function:linear}}
 </style>
@@ -67,6 +86,15 @@ body[data-tool=eraser] #c{cursor:none}
   </div>
   <button class="ib" id="mute" aria-pressed="false" title="声音"><svg class="on" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg></button>
   <button class="ib" id="clear" title="全部清空"><svg viewBox="0 0 24 24"><path d="M14 4l6 6M10 8l6 6-5 6H6l-2-4z"/><path d="M8 20h12"/></svg><span class="lbl">清空</span></button>
+</div>
+<button id="xmasBtn" aria-expanded="false" aria-controls="xmas" title="圣诞礼物包"><i><svg viewBox="0 0 32 32" aria-hidden="true">
+  <rect x="7" y="15" width="18" height="13" rx="2" fill="#2fae5f" stroke="#2a2531" stroke-width="1.6"/><rect x="5.5" y="12" width="21" height="5" rx="1.6" fill="#36c46f" stroke="#2a2531" stroke-width="1.6"/>
+  <rect x="14.5" y="12" width="3" height="16" fill="#ffd84d" stroke="#2a2531" stroke-width="1.2"/>
+  <path d="M9 12.5c1-5 5-8.5 10-8 2.5.3 4 1.6 4.6 3.3l-2.2.6c-.6-.9-1.5-1.4-2.6-1.4-3 0-5.5 2.4-6.2 5.5z" fill="#fff" stroke="#2a2531" stroke-width="1.4" stroke-linejoin="round"/>
+  <circle cx="23.6" cy="7.6" r="2.3" fill="#fff" stroke="#2a2531" stroke-width="1.3"/></svg></i><b>圣诞礼物</b></button>
+<div id="xmas" hidden role="dialog" aria-label="圣诞礼物包">
+  <h2>🎄 圣诞礼物包 <small>点一下，神笔帮你画</small></h2>
+  <div class="grid"></div>
 </div>
 <div id="hint">
   <h1>随手画点什么</h1>

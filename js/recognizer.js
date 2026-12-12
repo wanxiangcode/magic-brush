@@ -27,7 +27,8 @@ export const ready = () => isReady;
 const BIG = 112;
 const big = document.createElement('canvas'); big.width = big.height = BIG;
 const small = document.createElement('canvas'); small.width = small.height = 28;
-const bg = big.getContext('2d'), sg = small.getContext('2d', { willReadFrequently: true });
+// 两张都用软件渲染（willReadFrequently）：显卡加速的缩放结果和软件不同，会让同一幅画在不同电脑上认成不同东西
+const bg = big.getContext('2d', { willReadFrequently: true }), sg = small.getContext('2d', { willReadFrequently: true });
 // 每种视角：lw = 28 像素尺度下的线宽，pad = 留白比例，rot = 旋转（弧度）
 // 实测（tests/sketches.js）：模型对线宽很敏感；三种线宽/留白一起投票最稳，旋转反而变差
 export const VIEWS = [

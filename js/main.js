@@ -1,7 +1,7 @@
 // 神笔马良：随手画 → AI 认出是什么（取第一名）→ 变成彩色的东西掉下来 → 按自己的方式动起来，并且加入合奏。
 import * as AU from './audio.js';
 import { CRAFT, strokeSprite, shape, mix, INK, CANDY, PCOL } from './sprites.js';
-import { ZH, kindOf, craftOf, colorOf } from './labels.js';
+import { ZH, kindOf, craftOf, colorOf, XMAS } from './labels.js';
 import { PROTO_SKETCHES } from './prototypes.js';
 import { loadModel, classify, ready, VIEWS, probs, addPrototype } from './recognizer.js';
 
@@ -17,6 +17,8 @@ const GRAV = 2200, MAXOBJ = 14, IDLE_MS = 850, MAXPARTS = 600;
 const SIZE_MUL = { truck: 1.2, firetruck: 1.25, bus: 1.25, 'school bus': 1.25, 'pickup truck': 1.1, house: 1.1, castle: 1.2 };
 const BIG_VEHICLE = /truck|bus/;
 
+// ?promo：录宣传片模式，固定 1280×720 逻辑尺寸、1.5 倍像素（= 1920×1080），由 promo.js 自动演示
+const PROMO = /[?&]promo\b/.test(location.search);
 let W = 0, H = 0, DPR = 1, maxDPR = Math.min(2, devicePixelRatio || 1), GROUND = 0, T = 0, N = 0, wind = 0, curStep = 0, shake = 0;
 const objs = [], ink = [], parts = [], rings = [], vq = [];
 let cur = null, recogTimer = 0, busy = false, nid = 0, lastSketch = 0, tool = 'pen';
@@ -42,7 +44,7 @@ const swimFloor = o => o.boat ? PY() + PRY() * .05 : PY() + PRY() * .6;
 const skyCv = document.createElement('canvas'), gndCv = document.createElement('canvas');
 let bgN = -1;
 function resize() {
-  DPR = Math.min(maxDPR, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  DPR = PROMO ? 1.5 : Math.min(maxDPR, devicePixelRatio || 1); W = PROMO ? 1280 : innerWidth; H = PROMO ? 720 : innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   for (const c of [skyCv, gndCv]) { c.width = cv.width; c.height = cv.height; }
   GROUND = Math.round(H * .76);
@@ -146,7 +148,9 @@ function removeObj(o, sound) {
 // 每种东西“开口”的声音
 function voice(o, t = tnow()) {
   const p = pan(o);
-  if (o.craft === 'cat') AU.meow(t, 76, .6, p);
+  if (o.label === 'santa') AU.hoho(t, .6, p);
+  else if (/reindeer|sleigh|jingle bell/.test(o.label)) AU.jingle(t, .6, p);
+  else if (o.craft === 'cat') AU.meow(t, 76, .6, p);
   else if (o.craft === 'pig' || o.craft === 'piggy' || o.label === 'pig') AU.oink(t, .6, p);
   else if (o.kind === 'drive') AU.horn(t, BIG_VEHICLE.test(o.label), p);
   else if (o.craft === 'bird') AU.peep(t, 88, .7, p);
@@ -173,7 +177,10 @@ function land(o) {
   else if (k === 'sky' || k === 'fly') {
     o.state = 'rise'; o.fx = o.x; o.fy = o.y; o.rt = 0; o.rdur = 1.4;
     if (o.label === 'sun' || o.label === 'moon') { if (o.p == null) o.p = .06; const [tx, ty] = arcPos(o, o.p); o.tx = tx; o.ty = ty; o.rdur = 1.8; }
-    else if (k === 'sky') { o.tx = clamp(o.x + rnd(-80, 80), o.s / 2, W - o.s / 2); o.ty = H * rnd(.1, .3) + o.s * .5; o.vx0 = rnd(10, 22) * o.dir; o.rainT = rnd(3, 6); }
+    else if (k === 'sky') {
+      o.tx = clamp(o.x + rnd(-80, 80), o.s / 2, W - o.s / 2); o.ty = H * rnd(.1, .3) + o.s * .5; o.vx0 = rnd(10, 22) * o.dir; o.rainT = rnd(3, 6);
+      if (o.label === 'sleigh') { o.ty = H * rnd(.1, .17) + o.s * .9; o.vx0 = rnd(80, 110) * o.dir; o.giftT = rnd(6, 10); }
+    }
     else if (k === 'fly') { o.baseY = H * rnd(.18, .42) + o.s * .5; o.tx = o.x + o.dir * 60; o.ty = o.baseY; o.speed = rnd(70, 110); o.mode = 'fly'; o.perchCD = rnd(4, 9); }
   }
 }
@@ -308,6 +315,14 @@ function actSky(o, dt) {
     [o.x, o.y] = arcPos(o, o.p); return;
   }
   o.x += (o.vx0 * (1 + .4 * nz(o.life * .2, o.seed)) + wind) * dt; wrap(o); o.y = o.ty + Math.sin(o.t * .8 + o.seed) * 6;
+  if (o.label === 'sleigh') { // 雪橇：上下起伏，拖一串星星，时不时往下扔礼物
+    o.y = o.ty + Math.sin(o.t * 1.6 + o.seed) * 14;
+    if (Math.random() < dt * 22) parts.push({ x: o.x - o.dir * o.s * .45, y: o.y - o.s * rnd(.15, .35), vx: -o.dir * rnd(10, 40), vy: rnd(-10, 20), g: 30, t: 0, life: rnd(.8, 1.4), sh: Math.random() < .5 ? 'star' : 'dot', col: pick(['#ffd84d', '#ffffff', '#ff8fb0', '#9ee6ff']), s: rnd(4, 8), rot: 0, vr: rnd(-4, 4) });
+    o.giftT -= dt;
+    if (o.giftT < 0 && o.x > W * .1 && o.x < W * .9) { o.giftT = rnd(9, 15); if (objs.filter(q => q.label === 'gift').length < 3) dropGift(o); }
+  }
+  if (o.label === 'snowflake' && Math.random() < dt * 18) // 雪花：满屏飘雪
+    parts.push({ x: rnd(0, W), y: -8, vx: wind * .6 + rnd(-12, 12), vy: rnd(40, 70), g: 4, t: 0, life: (H + 20) / 60, sh: Math.random() < .25 ? 'star' : 'dot', col: pick(['#ffffff', '#d6efff', '#b8e0ff']), s: rnd(4, 7), rot: 0, vr: rnd(-1, 1) });
   if (o.label === 'cloud' || o.label === 'rain') {
     o.rainT -= dt;
     if (o.rainT < 0) { o.rain = 3.2; o.rainT = rnd(7, 13); }
@@ -397,6 +412,14 @@ function update(dt) {
     o.face += (o.dir - o.face) * Math.min(1, dt * 9);
     if (o.jv || o.jy) { o.jv -= GRAV * dt; o.jy += o.jv * dt; if (o.jy <= 0) { o.jy = 0; o.jv = 0; o.sq = .12; } }
     if (o.state === 'held') continue;
+    if (o.draw != null && o.draw < 1) { // 礼物包里的东西：先一笔一笔“画”出来
+      o.draw = Math.min(1, o.draw + dt / .95); o.t = 0;
+      const fx = o.x + (-.6 + 1.2 * o.draw) * o.s * o.face, fy = o.y - o.s * (.5 + .38 * Math.sin(o.draw * 26));
+      if (Math.random() < dt * 40) spray(fx, fy, 1, ['star', 'dot'], CANDY, 70, 40, 80, 6);
+      o.noteT = (o.noteT || 0) - dt; if (o.noteT < 0) { o.noteT = .09; AU.sketchNote(clamp(o.draw, 0, 1), o.x / W - .5); }
+      if (o.draw >= 1) { ring(o.x, o.y - o.s / 2, '#ffc93a', o.s * .8, 6, .5); AU.magic(tnow()); }
+      continue;
+    }
     if (o.state === 'pop') { o.y -= 30 * dt; if (o.t > .35) o.state = 'fall'; continue; }
     if (o.state === 'fall') {
       o.vy += GRAV * dt; o.y += o.vy * dt; o.x += o.vx * dt; o.vx *= Math.exp(-dt * .4);
@@ -480,9 +503,12 @@ AU.onStep((s, t) => {
   for (const o of act) if ((o.label === 'sun' || o.label === 'moon') && s % 4 === 0) bump([o], s % 16 ? .3 : .7);
   by('idle').forEach((o, i) => {
     // 原地蹦跶：节拍错开，偶尔多蹦一下，避免整齐划一
-    if (s % 16 === (i % 2 ? 12 : 4) || (s % 8 === 6 && Math.random() < .15)) { (i % 3 === 2 ? AU.block(t, .55, 620) : AU.clap(t, .45, pan(o))); bump([o], .8, rnd(320, 520)); }
+    if (s % 16 === (i % 2 ? 12 : 4) || (s % 8 === 6 && Math.random() < .15)) { (o.label === 'jingle bell' ? AU.jingle(t, .55, pan(o)) : i % 3 === 2 ? AU.block(t, .55, 620) : AU.clap(t, .45, pan(o))); bump([o], .8, rnd(320, 520)); }
     if (s % 32 === (i % 2 ? 30 : 14)) AU.piano(t, AU.chordToneAt(s, (i % 4) / 3, 67, 84), .4, pan(o));
   });
+  // 有铃铛/麋鹿/雪橇在场：反拍加一点雪橇铃，一听就是圣诞
+  const jb = act.filter(o => /jingle bell|reindeer|sleigh/.test(o.label));
+  if (jb.length && s % 4 === 2) { AU.jingle(t, .22 + .06 * Math.min(3, jb.length), 0); vq.push({ t, f: () => jb.forEach(o => { o.bump = Math.max(o.bump, .5); }) }); }
   for (const o of act) if (o.kind === 'sky' && !o.craft && s % 16 === 8) { AU.bell(t, AU.chordToneAt(s, .7, 72, 90), .35, pan(o)); bump([o], .8); }
 });
 
@@ -514,20 +540,58 @@ function drawPonds() {
 function drawObj(o) {
   const underwater = o.kind === 'swim' && o.state === 'act' && o.mode === 'swim' && !o.boat && !(o.jy > o.s * .15 * o.ws);
   if (underwater) { cx.save(); cx.beginPath(); cx.ellipse(o.pond.x, PY(), o.pond.w / 2 - 2, PRY() - 2, 0, 0, 7); cx.clip(); cx.globalAlpha = .9; }
-  const flipK = o.craft && ['drive', 'walk', 'fly', 'swim'].includes(o.kind) ? o.face : 1;
+  const flipK = o.craft && (['drive', 'walk', 'fly', 'swim'].includes(o.kind) || o.label === 'sleigh') ? o.face : 1;
+  const drawing = o.draw != null && o.draw < 1;
   const walkHop = o.kind === 'walk' && o.moving && o.mode === 'walk' ? Math.abs(Math.sin(o.life * 7)) * o.s * .04 : 0;
   drawHeadlight(o);
   cx.save(); cx.translate(o.x, o.y - o.jy - walkHop);
-  const pop = o.state === 'pop' ? backOut(clamp(o.t / .35, 0, 1)) : 1;
+  const pop = o.state === 'pop' && !drawing ? .85 + .15 * backOut(clamp(o.t / .35, 0, 1)) : 1;
   const grow = o.kind === 'grow' ? backOut(clamp(o.grow, 0, 1)) * o.gmul : 1;
   const bz = (1 + o.bump * .07) * (o.state === 'held' ? 1.08 : 1) * (o.kind === 'swim' && o.ws && o.state !== 'held' && o.state !== 'pop' ? o.ws : 1);
   cx.scale((1 + o.sq) * bz * pop * (o.kind === 'grow' ? .4 + .6 * grow : 1), (1 - o.sq) * bz * pop * grow);
   if (o.rot && o.craft !== 'ball') { cx.translate(0, -o.hgt / 2); cx.rotate(o.rot); cx.translate(0, o.hgt / 2); }
   if (o.kind === 'grow' && o.state === 'act') cx.rotate(Math.sin(T * 1.5 + o.seed) * .03 + wind * .0015);
-  if (o.craft) { cx.scale(o.s * flipK, o.s); CRAFT[o.craft](cx, o, T); }
+  if (o.craft) {
+    cx.scale(o.s * flipK, o.s);
+    if (drawing) { // 从一边往另一边“画”出来：先淡淡的草稿，再上色
+      const e = -.62 + 1.24 * o.draw;
+      cx.save(); cx.globalAlpha = .18; CRAFT[o.craft](cx, o, T); cx.restore();
+      cx.save(); cx.beginPath(); cx.rect(-.8, -1.4, e + .8, 1.6); cx.clip(); CRAFT[o.craft](cx, o, T); cx.restore();
+    } else CRAFT[o.craft](cx, o, T);
+  }
   else cx.drawImage(o.sp.cv, -o.sp.w / 2, -o.sp.h + o.sp.pad * .8, o.sp.w, o.sp.h);
   cx.restore();
+  if (drawing) drawPenAt(o.x + (-.62 + 1.24 * o.draw) * o.s * o.face, o.y - o.s * (.5 + .38 * Math.sin(o.draw * 26)));
   if (underwater) { cx.globalAlpha = 1; cx.restore(); }
+}
+// 画出来时笔尖那支小神笔
+function drawPenAt(x, y) {
+  cx.save(); cx.translate(x, y); cx.rotate(.62); cx.lineJoin = 'round';
+  cx.fillStyle = INK; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(-7, -18); cx.lineTo(7, -18); cx.closePath(); cx.fill();
+  cx.fillStyle = '#ffe1b8'; cx.beginPath(); cx.moveTo(-3.5, -9); cx.lineTo(-8, -19); cx.lineTo(8, -19); cx.lineTo(3.5, -9); cx.closePath(); cx.fill();
+  cx.fillStyle = INK; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(-3, -7); cx.lineTo(3, -7); cx.closePath(); cx.fill();
+  cx.strokeStyle = INK; cx.lineWidth = 2.5; cx.fillStyle = '#ff4f8b'; cx.beginPath(); cx.roundRect(-9, -78, 18, 60, 5); cx.fill(); cx.stroke();
+  cx.fillStyle = '#ffc93a'; cx.beginPath(); cx.roundRect(-9, -88, 18, 12, 4); cx.fill(); cx.stroke();
+  cx.restore();
+}
+/* ---------- 圣诞礼物包：不用识别，直接把东西“画”到画面上 ---------- */
+const XMAS_SIZE = { 'xmas tree': .36, santa: .28, reindeer: .27, sleigh: .3, 'jingle bell': .17, gift: .16, snowman: .25, gingerbread: .21, 'candy cane': .2, stocking: .19, snowflake: .15 };
+function spawnXmas(label, x, y, draw = true, sizeK = 1) {
+  const s = Math.min(W, H) * (XMAS_SIZE[label] || .22) * sizeK, r = s / 2.1;
+  const st = [Array.from({ length: 25 }, (_, i) => [x + Math.cos(i / 24 * Math.PI * 2) * r, y + Math.sin(i / 24 * Math.PI * 2) * r])];
+  const o = spawn(label, st);
+  if (draw) o.draw = 0;
+  return o;
+}
+function placeXmas(label) {
+  hideHint();
+  const sky = label === 'sleigh' || label === 'snowflake';
+  const x = rnd(W * .22, W * .8), y = sky ? GROUND * rnd(.22, .32) : GROUND * rnd(.42, .6);
+  return spawnXmas(label, x, y);
+}
+function dropGift(from) {
+  const g = spawnXmas('gift', from.x, from.y - from.s * .3, false, .8);
+  g.vy = 60; g.vx = from.dir * 60; g.state = 'fall'; AU.jingle(tnow(), .5, pan(from));
 }
 function drawShadow(o) {
   if (o.kind === 'sky' && o.state === 'act') return;
@@ -558,12 +622,14 @@ function drawEraser() {
 // 自适应清晰度：连续卡顿就降低像素密度，省电
 let slowT = 0;
 function adapt(raw) {
+  if (PROMO) return;
   if (raw > 1 / 40) slowT += raw; else slowT = Math.max(0, slowT - raw * .5);
   if (slowT > 3 && maxDPR > 1) { maxDPR = Math.max(1, maxDPR - .5); slowT = 0; resize(); console.log('[性能] 降低像素密度到', maxDPR); }
 }
 
 // 绘制顺序（也用于点击判定：点到的是最上面那个）
 const z = o => isSkyLayer(o) ? -1e4 : o.state === 'held' ? 2e4 : o.kind === 'swim' && o.state === 'act' && o.mode !== 'flop' ? PY() + (o.boat ? .2 : .1) : o.state === 'act' && o.kind === 'fly' && !o.perched ? 1e4 : o.perched && o.perchOn ? o.perchOn.y + .5 : o.y;
+const afterFrame = [];
 let last = performance.now();
 function frame(now) {
   const raw = Math.max(0, (now - last) / 1000), dt = Math.min(.05, raw); last = now; T += dt;
@@ -586,6 +652,7 @@ function frame(now) {
   drawInk();
   drawFx(dt);
   drawEraser();
+  for (const f of afterFrame) f(dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -648,6 +715,12 @@ cv.addEventListener('pointermove', e => {
 function tapObj(o) {
   o.bump = 1; const t = tnow();
   spray(o.x, o.y - o.jy - o.hgt / 2, 8, ['heart', 'star'], [o.col, '#ffc93a', '#ff4f8b'], 220, 120, 400, 9);
+  if (o.label === 'gift' && o.state === 'act') { // 拆礼物：随机蹦出另一样圣诞的东西
+    removeObj(o); AU.magic(t); spray(o.x, o.y - o.hgt / 2, 26, ['star', 'heart', 'dot'], ['#ff3b4f', '#ffd84d', '#2fae5f', '#ffffff', '#4a8bff'], 320, 200, 300, 10);
+    const next = pick(XMAS.filter(l => l !== 'gift' && l !== 'sleigh' && l !== 'snowflake'));
+    spawnXmas(next, o.x, Math.min(o.y - o.s * .6, GROUND * .7)); return;
+  }
+  if (o.label === 'sleigh') { dropGift(o); return; }
   if (o.label === 'cloud') { o.rain = 3.5; o.rainT = rnd(8, 12); AU.pluck(t, 84, .5, pan(o)); return; }
   if (o.label === 'sun') { ring(o.x, o.y - o.s * .5, '#ffc93a', o.s * 1.3, 9, .8); AU.magic(t); return; }
   if (o.label === 'moon' || o.label === 'star') { AU.bell(t, AU.chordToneAt(curStep, .8, 79, 96), .6, pan(o)); return; }
@@ -727,9 +800,41 @@ addEventListener('keydown', e => {
 });
 setTool('pen');
 
+// 圣诞礼物包面板：物品小图标就用游戏里的造型实时画（会眨眼、会动）
+const xBtn = $('#xmasBtn'), xPanel = $('#xmas'), xGrid = xPanel.querySelector('.grid'), xIcons = [];
+for (const label of XMAS) {
+  const b = document.createElement('button'), c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1);
+  c.width = c.height = Math.round(62 * d); b.append(c, ZH[label] || label); b.title = ZH[label] || label;
+  const fake = { label, seed: 1.7 + xIcons.length * .37, col: CANDY[xIcons.length % CANDY.length], state: 'act', moving: true, life: 0, bump: 0, face: 1, night: 0 };
+  xIcons.push({ c, g: c.getContext('2d'), d, craft: craftOf(label), fake });
+  b.addEventListener('click', () => { AU.ensureAudio(); placeXmas(label); });
+  xGrid.appendChild(b);
+}
+function drawIcons(t) {
+  for (const ic of xIcons) {
+    const { g, d, fake } = ic; fake.life = t; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, ic.c.width, ic.c.height);
+    g.setTransform(d * 50, 0, 0, d * 50, d * 31, d * 58); CRAFT[ic.craft](g, fake, t);
+  }
+}
+let xOpen = false, xRaf = 0;
+function setXmas(open) {
+  xOpen = open; xPanel.hidden = !open; xBtn.setAttribute('aria-expanded', String(open));
+  cancelAnimationFrame(xRaf);
+  if (open) { const loop = now => { drawIcons(now / 1000); xRaf = requestAnimationFrame(loop); }; xRaf = requestAnimationFrame(loop); }
+}
+drawIcons(0);
+xBtn.addEventListener('click', () => { AU.ensureAudio(); setXmas(!xOpen); if (xOpen) AU.jingle(tnow(), .5, -.6); });
+cv.addEventListener('pointerdown', () => { if (xOpen) setXmas(false); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && xOpen) setXmas(false); });
+
 setLoader('魔法笔准备中…', true);
 loadModel().then(async () => { for (const p of PROTO_SKETCHES) await addPrototype(p.label, p.strokes); setLoader('', false); })
   .catch(err => { console.error(err); setLoader('魔法笔没加载成功，检查网络后刷新', true); });
 
 // 调试/测试用
-window.__mb = { frame: t => frame(t),  AU, objs, ink, spawn, recognize, classify, VIEWS, probs, addPrototype, setTool, get N() { return N; } };
+window.__mb = {
+  placeXmas, spawnXmas, setXmas,
+  frame: t => frame(t), AU, objs, ink, ponds, spawn, recognize, classify, VIEWS, probs, addPrototype, setTool, tapObj, removeObj, hideHint, afterFrame, cv, ready,
+  get N() { return N; }, get W() { return W; }, get H() { return H; }, get GROUND() { return GROUND; }, get DPR() { return DPR; },
+};
+if (PROMO) import('./promo.js').then(m => m.run(window.__mb));

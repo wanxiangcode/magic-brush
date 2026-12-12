@@ -1,7 +1,10 @@
 // 声音引擎：沿用《涂鸦乐队》的实时合成（FM 电钢琴、八音盒、Karplus-Strong 拨弦、贝斯、鼓组、pad），不用任何录音。
 // 全局一个时钟：BPM 100，四和弦循环 Fmaj7 – G – Em7 – Am7，五声音阶，所以所有物体一起响也和谐。
 
-export const BPM = 100, S16 = 60 / BPM / 4, STEPS = 64; // 4 小节一循环
+export let BPM = 100, S16 = 60 / BPM / 4;
+export const STEPS = 64; // 4 小节一循环
+// 只能在 ensureAudio 之前调用（延迟线按当时的速度建）
+export function setBPM(b) { BPM = b; S16 = 60 / b / 4; }
 const CHD = { Fmaj7: [5, 9, 0, 4], G: [7, 11, 2], Em7: [4, 7, 11, 2], Am7: [9, 0, 4, 7] };
 export const PROG = ['Fmaj7', 'G', 'Em7', 'Am7'];
 const PENT = [0, 2, 4, 7, 9];
@@ -26,14 +29,15 @@ export function pentAt(frac, lo = 60, hi = 88) {
 export const root = s => 36 + CHD[chordAt(s)][0] + (CHD[chordAt(s)][0] < 4 ? 12 : 0);
 
 export const A = { ac: null, muted: false };
-let ac, master, revIn, dlyIn, padBus, noiseBuf, step = 0, nextT = 0, stepFn = null;
+let ac, master, comp, revIn, dlyIn, padBus, noiseBuf, step = 0, abs = 0, nextT = 0;
+const stepFns = [];
 
 export function ensureAudio() {
   if (ac) { if (ac.state !== 'running') ac.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
   ac = A.ac = new AC();
-  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .25;
+  comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .25;
   master = ac.createGain(); master.gain.value = A.muted ? 0 : .85; master.connect(comp); comp.connect(ac.destination);
   const len = ac.sampleRate * 2.4, ir = ac.createBuffer(2, len, ac.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2; }
@@ -54,12 +58,14 @@ export function setMuted(m) {
   A.muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : .85, ac.currentTime, .05);
 }
 export const now = () => ac ? ac.currentTime : 0;
-// 节拍回调：stepFn(step, time)，提前 0.12 秒排程
-export function onStep(fn) { stepFn = fn; }
+// 节拍回调：fn(step, time, absStep)，提前 0.12 秒排程；可以注册多个
+export function onStep(fn) { stepFns.push(fn); }
+// 录屏用：把总输出接一路到 MediaStream
+export function tapStream() { const d = ac.createMediaStreamDestination(), g = ac.createGain(); g.gain.value = .8; comp.connect(g); g.connect(d); return d.stream; }
 function tick() {
   const t = ac.currentTime;
   if (nextT < t - .2) nextT = t + .05; // 标签页切走回来后不补一大堆音
-  while (nextT < t + .12) { if (stepFn) stepFn(step, nextT); nextT += S16; step = (step + 1) % STEPS; }
+  while (nextT < t + .12) { for (const f of stepFns) f(step, nextT, abs); nextT += S16; step = (step + 1) % STEPS; abs++; }
 }
 
 function out(g, wet, pan, dest, dl) {
@@ -226,4 +232,28 @@ export function splash(t, size = 1, pan = 0) {
   const g = env(t, .28 * size, .004, .35); n.connect(bp); bp.connect(g); out(g, .35, pan);
   const o = osc('sine', 260, t, t + .2); o.frequency.exponentialRampToValueAtTime(720, t + .12);
   const g2 = env(t, .22 * size, .003, .12); o.connect(g2); out(g2, .3, pan);
+}
+// 雪橇铃：几颗小铃铛错开一点一起响 + 一点金属沙沙声
+export function jingle(t, v = .5, pan = 0) {
+  if (!ok()) return;
+  const sum = ac.createGain();
+  for (let k = 0; k < 3; k++) {
+    const t0 = t + k * .014 + Math.random() * .01, f = 2400 + Math.random() * 1300;
+    for (const [r, a, d] of [[1, .05, .24], [1.51, .03, .15], [2.37, .018, .09]]) { const o = osc('sine', f * r, t0, t0 + d + .03), g = env(t0, a * v, .001, d); o.connect(g); g.connect(sum); }
+  }
+  const n = noise(t, t + .14), hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6500;
+  const gn = env(t, .1 * v, .002, .09); n.connect(hp); hp.connect(gn); gn.connect(sum);
+  out(sum, .3, pan, master, .12);
+}
+// 圣诞老人“吼吼吼”：低沉锯齿波 + “哦”的共振峰，三声往下走
+export function hoho(t, v = .6, pan = 0) {
+  if (!ok()) return;
+  for (let i = 0; i < 3; i++) {
+    const t0 = t + i * .21, dur = .17, f = 150 - i * 12, src = osc('sawtooth', f, t0, t0 + dur + .03);
+    src.frequency.linearRampToValueAtTime(f * 1.08, t0 + .03); src.frequency.exponentialRampToValueAtTime(f * .8, t0 + dur);
+    const sum = ac.createGain(), g = ac.createGain();
+    for (const [fr, q] of [[480, 5], [820, 7], [2600, 9]]) { const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fr; bp.Q.value = q; src.connect(bp); bp.connect(sum); }
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.9 * v, t0 + .02); g.gain.exponentialRampToValueAtTime(.001, t0 + dur);
+    sum.connect(g); out(g, .2, pan);
+  }
 }
