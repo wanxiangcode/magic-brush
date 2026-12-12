@@ -848,3 +848,98 @@ Object.assign(CRAFT, {
     eyes(g, -.05, .05, -.02, .022, blinkAt(T, o.seed) || o.sleep); smile(g, 0, .04, .03); cheeks(g, -.08, .08, .03, .022);
   },
 });
+
+/* ---------- 圣诞素材图：Microsoft Fluent Emoji（MIT，见 assets/xmas/LICENSE.txt） ----------
+   SVG 载入后先画成 320px 位图缓存；没载入完之前用上面手画的版本顶着。
+   素材本身是静态的，动作靠摇摆、弹跳、翻转和自己画的四肢/眼睛补上。 */
+const XIMG = {};
+if (typeof document !== 'undefined') for (const n of ['tree', 'santa', 'deer', 'bell', 'gift', 'snowman', 'snowflake', 'sled']) {
+  const im = new Image();
+  im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 320; c.getContext('2d').drawImage(im, 0, 0, 320, 320); XIMG[n] = c; };
+  im.src = new URL(`../assets/xmas/${n}.svg`, import.meta.url).href;
+}
+const pic = (g, n, x, y, w, h = w, flip = false) => {
+  const c = XIMG[n]; if (!c) return false;
+  if (flip) { g.save(); g.translate(x + w / 2, 0); g.scale(-1, 1); g.drawImage(c, -w / 2, y, w, h); g.restore(); } else g.drawImage(c, x, y, w, h);
+  return true;
+};
+const glow = (g, x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.save(); g.globalAlpha = a; g.fillStyle = gr; circ(g, x, y, r); g.fill(); g.restore(); };
+const HAND = { xmastree: CRAFT.xmastree, santa: CRAFT.santa, reindeer: CRAFT.reindeer, jinglebell: CRAFT.jinglebell, gift: CRAFT.gift, snowman: CRAFT.snowman, snowflake: CRAFT.snowflake, sleigh: CRAFT.sleigh };
+
+Object.assign(CRAFT, {
+  xmastree(g, o, T) {
+    if (!XIMG.tree) return HAND.xmastree(g, o, T);
+    pic(g, 'tree', -.55, -1.08, 1.1);
+    // 彩灯跟着节拍闪
+    [[-.17, -.33], [.2, -.4], [-.05, -.58], [.12, -.7], [-.22, -.18], [.26, -.2]].forEach(([x, y], i) => glow(g, x, y, .08, XMAS_GLOW[i % 5], (.15 + .3 * (Math.sin(T * 3 + i * 1.9) + 1) / 2) + o.bump * .3));
+    glow(g, 0, -.98, .17, '#ffe27a', .45 + .3 * Math.sin(T * 2.4) + o.bump * .4);
+    eyes(g, -.07, .07, -.4, .028, blinkAt(T, o.seed) || o.sleep); smile(g, 0, -.34, .035); cheeks(g, -.13, .13, -.36, .03);
+  },
+  santa(g, o, T) {
+    if (!XIMG.santa) return HAND.santa(g, o, T);
+    const walk = o.moving ? o.life * 9 : 0, wave = Math.sin(T * 5) * .35;
+    for (const [x, ph] of [[-.1, 0], [.1, Math.PI]]) {
+      const lift = Math.max(0, Math.sin(walk + ph)) * .05;
+      rr(g, x - .055, -.24 - lift, .11, .2, .03); ol(g, '#e8323f');
+      rr(g, x - .08, -.07 - lift, .16, .08, [.04, .04, .02, .02]); ol(g, '#3a3340');
+    }
+    limb(g, [[-.2, -.52], [-.33, -.36]], '#e8323f', .09); circ(g, -.35, -.33, .055); ol(g, '#3a3340', .02);
+    g.save(); g.translate(.2, -.54); g.rotate(-1.9 + wave); limb(g, [[0, 0], [.17, 0]], '#e8323f', .09); circ(g, .2, 0, .055); ol(g, '#3a3340', .02); g.restore();
+    g.beginPath(); g.moveTo(-.2, -.6); g.quadraticCurveTo(-.3, -.35, -.25, -.2); g.quadraticCurveTo(0, -.15, .25, -.2); g.quadraticCurveTo(.3, -.35, .2, -.6); g.closePath(); ol(g, '#e8323f');
+    rr(g, -.27, -.25, .54, .07, .035); ol(g, '#ffffff', .02);
+    rr(g, -.24, -.41, .48, .06, .01); ol(g, '#3a3340', .02); rr(g, -.05, -.425, .1, .09, .015); ol(g, '#ffd84d', .02);
+    const nod = Math.sin(T * 3 + o.seed) * .04;
+    g.save(); g.translate(0, -.62); g.rotate(nod); pic(g, 'santa', -.27, -.5, .54); g.restore();
+  },
+  reindeer(g, o, T) {
+    if (!XIMG.deer) return HAND.reindeer(g, o, T);
+    const tilt = o.moving ? Math.sin(o.life * 10) * .05 : Math.sin(T * 1.5 + o.seed) * .02;
+    g.save(); g.translate(0, -.05); g.rotate(tilt); g.translate(0, .05);
+    pic(g, 'deer', -.56, -1.08, 1.12, 1.12, true);
+    g.restore();
+    // 脖子上的红围巾小铃铛
+    g.save(); g.rotate(tilt); circ(g, .2, -.62, .045); ol(g, '#ffd84d', .02); g.restore();
+  },
+  jinglebell(g, o, T) {
+    if (!XIMG.bell) return HAND.jinglebell(g, o, T);
+    const sw = Math.sin(T * 4 + o.seed) * (.12 + o.bump * .25);
+    g.save(); g.translate(0, -.72); g.rotate(sw); g.translate(0, .72);
+    limb(g, [[-.13, -.42], [-.05, -.72]], '#e8323f', .025); limb(g, [[.15, -.4], [.05, -.72]], '#e8323f', .025);
+    for (const [x, r] of [[-.17, .2], [.17, -.2]]) {
+      g.save(); g.translate(x, -.24); g.rotate(r); pic(g, 'bell', -.26, -.26, .52);
+      eyes(g, -.06, .06, -.02, .028, blinkAt(T, o.seed + x) || o.sleep); smile(g, 0, .05, .035); g.restore();
+    }
+    holly(g, 0, -.74, .1); bow(g, 0, -.74, .13, '#e8323f');
+    g.restore();
+  },
+  gift(g, o, T) {
+    if (!XIMG.gift) return HAND.gift(g, o, T);
+    const hop = Math.sin(T * 6 + o.seed) * .015;
+    pic(g, 'gift', -.5, -1 + hop, 1);
+    eyes(g, -.2, .2, -.36, .035, blinkAt(T, o.seed) || o.sleep); smile(g, -.2, -.26, .035); smile(g, .2, -.26, .035); cheeks(g, -.3, .3, -.3, .035);
+  },
+  snowman(g, o, T) {
+    if (!XIMG.snowman) return HAND.snowman(g, o, T);
+    const sw = o.moving ? Math.sin(o.life * 8) * .06 : Math.sin(T * 1.6 + o.seed) * .03;
+    g.save(); g.rotate(sw); pic(g, 'snowman', -.55, -1.08, 1.1); g.restore();
+  },
+  snowflake(g, o, T) {
+    if (!XIMG.snowflake) return HAND.snowflake(g, o, T);
+    g.save(); g.translate(0, -.5); g.rotate(T * .4 + o.seed); pic(g, 'snowflake', -.5, -.5, 1); g.restore();
+    circ(g, 0, -.5, .11); g.fillStyle = '#e8f7ff'; g.fill();
+    eyes(g, -.04, .04, -.51, .02, blinkAt(T, o.seed) || o.sleep); smile(g, 0, -.46, .025);
+  },
+  sleigh(g, o, T) {
+    if (!XIMG.sled || !XIMG.deer || !XIMG.santa) return HAND.sleigh(g, o, T);
+    const bob = Math.sin(T * 3) * .015;
+    // 前面拉车的麋鹿（一跳一跳）
+    g.save(); g.translate(.48, -.2 + Math.sin(T * 6) * .03); g.rotate(Math.sin(T * 6) * .06); pic(g, 'deer', -.24, -.48, .48, .48, true); g.restore();
+    g.beginPath(); g.moveTo(.18, -.36); g.quadraticCurveTo(.32, -.42, .42, -.42); g.strokeStyle = '#8a5a2a'; g.lineWidth = .016; g.stroke();
+    g.translate(0, bob);
+    // 礼物袋 + 圣诞老人坐在雪橇上
+    blob(g, [[-.38, -.5, .12], [-.27, -.56, .11], [-.33, -.64, .09]], '#c9783a');
+    pic(g, 'gift', -.46, -.82, .2); 
+    g.save(); g.translate(-.06, -.5); g.rotate(Math.sin(T * 4) * .05); pic(g, 'santa', -.19, -.36, .38); g.restore();
+    pic(g, 'sled', -.55, -.72, .8, .8, true);
+  },
+});
