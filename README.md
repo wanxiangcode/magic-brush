@@ -15,6 +15,14 @@ python -m http.server 5178
 
 Cloudflare Pages 连 GitHub 仓库自动部署：无构建命令，输出目录为根目录 `/`。`_headers` 给模型和运行库加了一周缓存（Pages 自动 gzip/brotli，wasm 实际传输约 3MB）。
 
+## 发布到 B站 Toy
+
+- 打包：`python tools/build_toy.py` → `dist/magic-brush-toy.zip`（只含运行文件，会检查 Toy 后缀白名单、index.html ≤1MB、整包 ≤50MB）。在 Toy 发布平台上传这个 zip。
+- 文件后缀：Toy 会过滤 `.onnx` / `.mjs`，所以模型存成 `.bin`、onnxruntime 的 `.mjs` 改名 `.js`（`recog-worker.js` 里用 `wasmPaths: {mjs, wasm}` 指过去）。
+- 关注解锁（`js/bili.js`）：只在 `bilibili.com/toy/` 下加载官方 SDK `toy-sdk.js`。圣诞礼物包要关注 UP 主（`toy.getAuthorRelation()` 的 `isFollowing`）才能打开；没关注弹出「去关注」（`toy.navigate` 到作者主页），回到页面自动重查。查不了的环境（发布预览、外部浏览器）直接放行。画画本身永远免费（平台要求必须有免互动可玩的内容）。
+- 本地测试：`?toy=mock` 模拟没关注 → 点「去关注」后变成已关注。
+- 分类不要选「游戏」：选了未成年人会玩不了，选「互动玩法」或「工具」。
+
 ## 识别
 
 - 模型：`Xenova/quickdraw-mobilevit-small`（Google QuickDraw 345 类），**fp16 版本，已放在 `models/`**（10.7MB）。int8 量化版实测准确率很差，别用；fp32 和 fp16 一样准。`?model=fp32` / `?model=quantized` 可切换对比（这两个走在线）。

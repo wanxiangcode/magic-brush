@@ -3,6 +3,7 @@ import * as AU from './audio.js';
 import { CRAFT, strokeSprite, shape, mix, INK, CANDY, PCOL } from './sprites.js';
 import { ZH, kindOf, craftOf, colorOf, XMAS, NUM_ZH } from './labels.js';
 import { PROTO_SKETCHES } from './prototypes.js';
+import { IN_TOY, followState, openAuthorSpace } from './bili.js';
 import { loadModel, classify, ready, VIEWS, probs, addPrototype, digitProbs } from './recognizer.js';
 
 const $ = s => document.querySelector(s);
@@ -861,9 +862,42 @@ function setXmas(open) {
   if (open) { const loop = now => { drawIcons(now / 1000); xRaf = requestAnimationFrame(loop); }; xRaf = requestAnimationFrame(loop); }
 }
 drawIcons(0);
-xBtn.addEventListener('click', () => { AU.ensureAudio(); setXmas(!xOpen); if (xOpen) AU.jingle(tnow(), .5, -.6); });
-cv.addEventListener('pointerdown', () => { if (xOpen) setXmas(false); }, true);
-addEventListener('keydown', e => { if (e.key === 'Escape' && xOpen) setXmas(false); });
+// B站 Toy 里：关注 UP 主才能打开圣诞礼物包（其他地方直接能用）
+const fPanel = $('#follow'), fGo = $('#followGo'), fCheck = $('#followCheck'), fMsg = $('#followMsg');
+let xUnlocked = !IN_TOY, fOpen = false, fBusy = false, fAwayToFollow = false;
+xBtn.classList.toggle('locked', !xUnlocked);
+function setFollow(open, msg = '') { fOpen = open; fPanel.hidden = !open; fMsg.textContent = msg; }
+function unlockXmas() {
+  xUnlocked = true; xBtn.classList.remove('locked'); setFollow(false);
+  setXmas(true); AU.jingle(tnow(), .5, -.6);
+}
+async function checkFollow(quiet) {
+  if (fBusy) return; fBusy = true; fGo.disabled = fCheck.disabled = true;
+  if (!quiet) fMsg.textContent = '正在查看…';
+  const st = await followState();
+  fBusy = false; fGo.disabled = fCheck.disabled = false;
+  if (st === 'yes') unlockXmas();
+  else if (fOpen) fMsg.textContent = st === 'no' ? (quiet ? '' : '还没关注哦，点「去关注」') : '暂时查不到关注状态，稍后再试';
+  return st;
+}
+xBtn.addEventListener('click', async () => {
+  AU.ensureAudio();
+  if (xOpen) return setXmas(false);
+  if (fOpen) return setFollow(false);
+  if (xUnlocked) { setXmas(true); AU.jingle(tnow(), .5, -.6); return; }
+  setFollow(true); await checkFollow(true);
+});
+fGo.addEventListener('click', async () => {
+  fAwayToFollow = true;
+  if (!(await openAuthorSpace())) fMsg.textContent = '打不开主页，可以在视频页点关注';
+  else if (document.visibilityState === 'visible') setTimeout(() => checkFollow(true), 600); // mock / 网页内跳转
+});
+fCheck.addEventListener('click', () => checkFollow(false));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && fAwayToFollow && fOpen) { fAwayToFollow = false; checkFollow(true); }
+});
+cv.addEventListener('pointerdown', () => { if (xOpen) setXmas(false); if (fOpen) setFollow(false); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (xOpen) setXmas(false); if (fOpen) setFollow(false); } });
 
 setLoader('魔法笔准备中…', true);
 loadModel().then(async () => { for (const p of PROTO_SKETCHES) await addPrototype(p.label, p.strokes); setLoader('', false); })

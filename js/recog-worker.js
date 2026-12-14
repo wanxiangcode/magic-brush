@@ -1,14 +1,16 @@
 // 识别放在 Worker 里跑：推理不卡画面。经典 Worker（不是 module），用 importScripts 载入 onnxruntime-web 的纯 wasm 版。
 const BASE = new URL('../', self.location.href).href;
-const LOCAL_MODEL = BASE + 'models/quickdraw-mobilevit-small-fp16.onnx';
+const LOCAL_MODEL = BASE + 'models/quickdraw-mobilevit-small-fp16.bin';
 const REMOTE_MODEL = 'https://huggingface.co/Xenova/quickdraw-mobilevit-small/resolve/main/onnx/model_fp16.onnx';
 const CDN = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
 let session = null, dsession = null, batchOK = true;
 // 手写数字：ONNX 模型库里的 MNIST（Apache-2.0，26KB），输入 1×1×28×28，输出 10 类
-const DIGIT_MODEL = BASE + 'models/mnist-12.onnx';
+const DIGIT_MODEL = BASE + 'models/mnist-12.bin';
 
 async function init(variant) {
-  try { importScripts(BASE + 'vendor/ort.wasm.min.js'); ort.env.wasm.wasmPaths = BASE + 'vendor/'; }
+  try { importScripts(BASE + 'vendor/ort.wasm.min.js');
+    // 文件名用 .js / .bin：B站 Toy 只收白名单后缀（.mjs、.onnx 会被过滤）
+    ort.env.wasm.wasmPaths = { mjs: BASE + 'vendor/ort-wasm-simd-threaded.js', wasm: BASE + 'vendor/ort-wasm-simd-threaded.wasm' }; }
   catch (e) { importScripts(CDN + 'ort.wasm.min.js'); ort.env.wasm.wasmPaths = CDN; }
   ort.env.wasm.numThreads = 1; // 单线程：不需要跨源隔离，手机上更省电更稳
   const urls = variant === 'fp16' ? [LOCAL_MODEL, REMOTE_MODEL]
