@@ -943,3 +943,36 @@ Object.assign(CRAFT, {
     pic(g, 'sled', -.55, -.72, .8, .8, true);
   },
 });
+
+/* ---------- 数字 1-9：胖乎乎的彩色数字小人，有眼睛、小手小脚 ---------- */
+const NUM_COL = ['#ff5b5b', '#ff5b5b', '#ff9a3c', '#f5b400', '#33c07a', '#10afc4', '#4a8bff', '#9b6bff', '#ff4f8b', '#ff6a2b'];
+const NUM_FONT = '"ZCOOL KuaiLe","Arial Rounded MT Bold","Microsoft YaHei",sans-serif';
+const NUM_EYE = { 1: [.04, -.78], 2: [0, -.74], 3: [0, -.75], 4: [.05, -.5], 5: [.02, -.45], 6: [.0, -.3], 7: [-.02, -.8], 8: [0, -.72], 9: [0, -.68] };
+CRAFT.number = function (g, o, T) {
+  const d = +o.label.slice(-1), col = NUM_COL[d], walk = o.moving ? o.life * 9 : 0, wave = Math.sin(T * 4 + o.seed) * .4;
+  // 小脚
+  for (const [x, ph] of [[-.1, 0], [.1, Math.PI]]) {
+    const lift = Math.max(0, Math.sin(walk + ph)) * .05;
+    limb(g, [[x, -.2], [x, -.06 - lift]], mix(col, INK, .25), .05);
+    g.beginPath(); g.ellipse(x + .03, -.04 - lift, .07, .04, 0, 0, TAU); ol(g, mix(col, INK, .35), .02);
+  }
+  // 小手（一只挥手）
+  limb(g, [[-.22, -.5], [-.36, -.4]], mix(col, INK, .25), .04);
+  g.save(); g.translate(.22, -.52); g.rotate(-1.6 + wave); limb(g, [[0, 0], [.15, 0]], mix(col, INK, .25), .04); g.restore();
+  // 数字本身：渐变填色 + 细描边 + 高光
+  g.save(); g.translate(0, -.16); g.scale(.01, .01);
+  g.font = `120px ${NUM_FONT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+  const gr = g.createLinearGradient(0, -90, 0, 0); gr.addColorStop(0, mix(col, '#ffffff', .35)); gr.addColorStop(1, col);
+  // 用同色粗描边把字“吹胖”，外面再一圈很细的浅描边
+  g.lineWidth = 19; g.strokeStyle = OUT; g.strokeText(String(d), 0, 0);
+  g.lineWidth = 16; g.strokeStyle = gr; g.strokeText(String(d), 0, 0);
+  g.fillStyle = gr; g.fillText(String(d), 0, 0);
+  // 左上角一点高光
+  const hl = g.createLinearGradient(-60, -100, 30, 10); hl.addColorStop(0, 'rgba(255,255,255,.4)'); hl.addColorStop(.45, 'rgba(255,255,255,0)');
+  g.fillStyle = hl; g.fillText(String(d), 0, 0);
+  g.restore();
+  const [ex, ey] = NUM_EYE[d];
+  // 眼睛底下垫一块同色圆，免得眼睛落在空白处
+  circ(g, ex, ey + .02, .11); g.fillStyle = col; g.fill();
+  eyes(g, ex - .05, ex + .05, ey, .026, blinkAt(T, o.seed) || o.sleep); smile(g, ex, ey + .07, .03); cheeks(g, ex - .09, ex + .09, ey + .05, .025);
+};

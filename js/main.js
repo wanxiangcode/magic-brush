@@ -1,9 +1,9 @@
 // 神笔马良：随手画 → AI 认出是什么（取第一名）→ 变成彩色的东西掉下来 → 按自己的方式动起来，并且加入合奏。
 import * as AU from './audio.js';
 import { CRAFT, strokeSprite, shape, mix, INK, CANDY, PCOL } from './sprites.js';
-import { ZH, kindOf, craftOf, colorOf, XMAS } from './labels.js';
+import { ZH, kindOf, craftOf, colorOf, XMAS, NUM_ZH } from './labels.js';
 import { PROTO_SKETCHES } from './prototypes.js';
-import { loadModel, classify, ready, VIEWS, probs, addPrototype } from './recognizer.js';
+import { loadModel, classify, ready, VIEWS, probs, addPrototype, digitProbs } from './recognizer.js';
 
 const $ = s => document.querySelector(s);
 const cv = $('#c'), cx = cv.getContext('2d');
@@ -137,6 +137,7 @@ function spawn(label, strokes) {
   ring(o.x, o.y - s / 2, '#ffc93a', s * .9, 7, .6); ring(o.x, o.y - s / 2, '#ff4f8b', s * .55, 4, .45);
   AU.magic(tnow());
   showBubble(o.zh);
+  if (label.startsWith('number ')) countOut(o, tnow() + .3);
   return o;
 }
 function removeObj(o, sound) {
@@ -148,7 +149,8 @@ function removeObj(o, sound) {
 // 每种东西“开口”的声音
 function voice(o, t = tnow()) {
   const p = pan(o);
-  if (o.label === 'santa') AU.hoho(t, .6, p);
+  if (o.label.startsWith('number ')) countOut(o, t);
+  else if (o.label === 'santa') AU.hoho(t, .6, p);
   else if (/reindeer|sleigh|jingle bell/.test(o.label)) AU.jingle(t, .6, p);
   else if (o.craft === 'cat') AU.meow(t, 76, .6, p);
   else if (o.craft === 'pig' || o.craft === 'piggy' || o.label === 'pig') AU.oink(t, .6, p);
@@ -157,6 +159,15 @@ function voice(o, t = tnow()) {
   else AU.piano(t, AU.chordToneAt(curStep, Math.random(), 67, 88), .6, p);
 }
 
+// 数字小人：用中文念出来，再数 N 下（N 声铃 + N 颗星星）
+function countOut(o, t = tnow()) {
+  const d = +o.label.slice(-1);
+  try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(NUM_ZH[d]); u.lang = 'zh-CN'; u.rate = .9; u.pitch = 1.4; speechSynthesis.cancel(); speechSynthesis.speak(u); } } catch (e) { }
+  for (let i = 0; i < d; i++) {
+    const tt = t + .45 + i * .16; AU.bell(tt, AU.pentAt(.25 + i / 12, 64, 96), .5, pan(o));
+    vq.push({ t: tt, f: () => { o.bump = 1; spray(o.x + rnd(-o.s * .3, o.s * .3), o.y - o.hgt * rnd(.6, 1.1), 1, 'star', [PCOL[i % 5]], 160, 160, 200, 11); } });
+  }
+}
 function land(o) {
   o.state = 'act'; o.life = 0; o.vy = 0; o.rot = 0;
   const k = o.kind, sz = Math.pow(o.s / 150, .35);
@@ -540,7 +551,7 @@ function drawPonds() {
 function drawObj(o) {
   const underwater = o.kind === 'swim' && o.state === 'act' && o.mode === 'swim' && !o.boat && !(o.jy > o.s * .15 * o.ws);
   if (underwater) { cx.save(); cx.beginPath(); cx.ellipse(o.pond.x, PY(), o.pond.w / 2 - 2, PRY() - 2, 0, 0, 7); cx.clip(); cx.globalAlpha = .9; }
-  const flipK = o.craft && (['drive', 'walk', 'fly', 'swim'].includes(o.kind) || o.label === 'sleigh') ? o.face : 1;
+  const flipK = o.craft && o.craft !== 'number' && (['drive', 'walk', 'fly', 'swim'].includes(o.kind) || o.label === 'sleigh') ? o.face : 1; // 数字不能镜像
   const drawing = o.draw != null && o.draw < 1;
   const walkHop = o.kind === 'walk' && o.moving && o.mode === 'walk' ? Math.abs(Math.sin(o.life * 7)) * o.s * .04 : 0;
   drawHeadlight(o);
@@ -766,6 +777,11 @@ async function recognize() {
     for (const st of strokes) { const i = ink.indexOf(st); if (i >= 0) ink.splice(i, 1); }
     // 画成站着的（高比宽明显大）的猪 → 卡通小猪
     let label = res[0].label; if (label === 'pig' && b.h > b.w * 1.15) label = 'piggy';
+    // 手写数字 1-9：MNIST 很有把握、笔画少（≤3）、竖长，且 QuickDraw 没有很确定是别的东西
+    if (strokes.length <= 3 && b.h >= b.w * 1.25 && !(res[0].p >= .9 && !res[0].proto)) {
+      const dg = await digitProbs(strokes).catch(() => null);
+      if (dg && dg[0].digit >= 1 && dg[0].p >= .97) { label = 'number ' + dg[0].digit; window.__lastGuess.unshift(`数字 ${dg[0].digit} ${(dg[0].p * 100).toFixed(1)}%`); }
+    }
     spawn(label, strokes);
     setLoader('', false);
   } catch (err) {
@@ -833,7 +849,7 @@ loadModel().then(async () => { for (const p of PROTO_SKETCHES) await addPrototyp
 
 // 调试/测试用
 window.__mb = {
-  placeXmas, spawnXmas, setXmas,
+  placeXmas, spawnXmas, setXmas, digitProbs,
   frame: t => frame(t), AU, objs, ink, ponds, spawn, recognize, classify, VIEWS, probs, addPrototype, setTool, tapObj, removeObj, hideHint, afterFrame, cv, ready,
   get N() { return N; }, get W() { return W; }, get H() { return H; }, get GROUND() { return GROUND; }, get DPR() { return DPR; },
 };

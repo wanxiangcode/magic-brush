@@ -1,0 +1,2 @@
+mnist-12.onnx — from the ONNX Model Zoo (https://github.com/onnx/models,
+validated/vision/classification/mnist). Licensed under the Apache License 2.0.

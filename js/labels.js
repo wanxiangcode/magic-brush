@@ -26,6 +26,9 @@ const K = {
 };
 const KIND = {};
 for (const [k, s] of Object.entries(K)) for (const n of s.split('|')) KIND[n] = k;
+// 手写数字 1-9（MNIST 模型认出来的，不是 QuickDraw 类别）：会走路、会数数
+export const NUM_ZH = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+for (let d = 1; d <= 9; d++) { KIND['number ' + d] = 'walk'; ZH['number ' + d] = '数字 ' + d; }
 export const kindOf = label => KIND[label] || 'idle';
 
 // 有专门造型的类别（同一造型可用于近亲类别，换颜色）
@@ -47,6 +50,7 @@ const CRAFT = {
 };
 // 圣诞礼物包面板里的物品（顺序 = 面板顺序）
 export const XMAS = ['xmas tree', 'santa', 'reindeer', 'sleigh', 'jingle bell', 'gift', 'snowman', 'gingerbread', 'candy cane', 'stocking', 'snowflake'];
+for (let d = 1; d <= 9; d++) CRAFT['number ' + d] = 'number';
 export const craftOf = label => CRAFT[label] || null;
 
 // 没有专门造型的东西，彩色线条按它本来的颜色画：[主色, 点缀色(可选, 用在短的小笔画上，如叶子、把手)]

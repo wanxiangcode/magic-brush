@@ -97,3 +97,45 @@ export async function classify(strokes, views = VIEWS) {
   if (near && near.sim > .82 && near.label !== top[0].label) top.unshift({ label: near.label, p: near.sim, proto: true });
   return top;
 }
+
+/* ---------- 手写数字（MNIST）：按 MNIST 的习惯渲染——数字缩进 20×20 的框里、按重心居中、粗笔画 ---------- */
+export const DIGIT_LW = [1.9, 2.5, 3.1];
+export function rasterDigit(strokes, lw = 2.5, out = new Float32Array(784), off = 0, scale = 1) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const st of strokes) for (const [x, y] of st) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const size = Math.max(x1 - x0, y1 - y0, 1), k = BIG * 20 / 28 / size;
+  const ox = (BIG - (x1 - x0) * k) / 2, oy = (BIG - (y1 - y0) * k) / 2;
+  bg.fillStyle = '#000'; bg.fillRect(0, 0, BIG, BIG);
+  bg.strokeStyle = '#fff'; bg.fillStyle = '#fff'; bg.lineWidth = BIG / 28 * lw; bg.lineCap = 'round'; bg.lineJoin = 'round';
+  for (const st of strokes) {
+    bg.beginPath(); st.forEach(([x, y], i) => { const X = (x - x0) * k + ox, Y = (y - y0) * k + oy; i ? bg.lineTo(X, Y) : bg.moveTo(X, Y); });
+    if (st.length === 1) bg.lineTo((st[0][0] - x0) * k + ox + .1, (st[0][1] - y0) * k + oy);
+    bg.stroke();
+  }
+  sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high';
+  sg.clearRect(0, 0, 28, 28); sg.drawImage(big, 0, 0, 28, 28);
+  const px = sg.getImageData(0, 0, 28, 28).data, v = new Float32Array(784);
+  let sx = 0, sy = 0, sm = 0;
+  for (let i = 0; i < 784; i++) { v[i] = px[i * 4] / 255; sx += (i % 28) * v[i]; sy += Math.floor(i / 28) * v[i]; sm += v[i]; }
+  const dx = Math.round(13.5 - sx / (sm || 1)), dy = Math.round(13.5 - sy / (sm || 1));
+  for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
+    const X = x - dx, Y = y - dy;
+    out[off + y * 28 + x] = X >= 0 && X < 28 && Y >= 0 && Y < 28 ? v[Y * 28 + X] * scale : 0;
+  }
+  return out;
+}
+// 返回 [{ digit, p }]（几个线宽取平均概率）；模型没载入时返回 null
+export async function digitProbs(strokes, scale = 1) {
+  if (!isReady) await loadModel();
+  const n = DIGIT_LW.length, data = new Float32Array(784 * n);
+  DIGIT_LW.forEach((lw, i) => rasterDigit(strokes, lw, data, i * 784, scale));
+  const { logits } = await call({ type: 'digits', data, n });
+  if (!logits) return null;
+  const acc = new Float64Array(10);
+  for (let j = 0; j < n; j++) {
+    let m = -1e9; for (let i = 0; i < 10; i++) m = Math.max(m, logits[j * 10 + i]);
+    let z = 0; for (let i = 0; i < 10; i++) z += Math.exp(logits[j * 10 + i] - m);
+    for (let i = 0; i < 10; i++) acc[i] += Math.exp(logits[j * 10 + i] - m) / z / n;
+  }
+  return Array.from(acc, (p, digit) => ({ digit, p })).sort((a, b) => b.p - a.p);
+}
