@@ -683,7 +683,13 @@ function eraseAt(x, y) {
   for (let i = ink.length - 1; i >= 0; i--) if (ink[i].some(([px, py]) => Math.hypot(px - x, py - y) < ERASER_R)) { ink.splice(i, 1); AU.poof(tnow(), 0); }
 }
 let down = null; // { p, t, obj, moved, vx, vy, lastP, lastT }
+let activeId = null; // 一次只认一根手指：第二根手指按下（多半是想双指缩放）就把正在画的这一笔作废
 cv.addEventListener('pointerdown', e => {
+  if (activeId !== null && activeId !== e.pointerId) {
+    if (cur) { const i = ink.indexOf(cur); if (i >= 0) ink.splice(i, 1); cur = null; }
+    down = null; held = null; return;
+  }
+  activeId = e.pointerId;
   AU.ensureAudio(); hideHint();
   clearTimeout(recogTimer);
   const p = P(e); pointerAt = p;
@@ -698,6 +704,7 @@ cv.addEventListener('pointerdown', e => {
   down = { p }; cur = [p]; ink.push(cur);
 });
 cv.addEventListener('pointermove', e => {
+  if (activeId !== null && e.pointerId !== activeId) return;
   const p = P(e); pointerAt = p;
   if (!down) return;
   if (down.eraser) { eraseAt(...p); return; }
@@ -740,7 +747,9 @@ function tapObj(o) {
   if (!o.jy && o.kind !== 'bounce' && o.kind !== 'fly' && o.kind !== 'swim') o.jv = 620;
   voice(o, t);
 }
-function endPointer() {
+function endPointer(e) {
+  if (e && activeId !== null && e.pointerId !== activeId) return;
+  activeId = null;
   const d = down; down = null;
   if (!d) return;
   if (d.eraser) return;
@@ -760,6 +769,19 @@ function endPointer() {
   recogTimer = setTimeout(recognize, IDLE_MS);
 }
 cv.addEventListener('pointerup', endPointer);
+/* iPad / iPhone：Safari 不理会 viewport 里的“禁止缩放”，这里拦住双指缩放和双击放大；
+   万一已经被放大了，把 viewport 重设一次让页面弹回原大小（以前放大后整屏都是画布，捏不回来） */
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (window.visualViewport && visualViewport.scale > 1.01)) e.preventDefault(); }, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouchEnd < 320 && e.cancelable && !e.target.closest('button')) e.preventDefault(); lastTouchEnd = now; }, { passive: false });
+function resetZoom() {
+  if (!window.visualViewport || visualViewport.scale <= 1.01) return;
+  const m = document.querySelector('meta[name=viewport]'), c = m.content;
+  m.content = c.replace('maximum-scale=1', 'maximum-scale=1.01'); requestAnimationFrame(() => { m.content = c; });
+}
+if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(resetZoom, 250));
+document.addEventListener('touchend', () => setTimeout(resetZoom, 300));
 cv.addEventListener('pointercancel', endPointer);
 cv.addEventListener('pointerleave', () => { if (!down) pointerAt = null; });
 
