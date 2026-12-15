@@ -4,3 +4,7 @@ __pycache__/
 Thumbs.db
 video/
 dist/
+
+# Claude 自用笔记，不推送
+CLAUDE.md
+.claude/
